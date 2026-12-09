@@ -1,10 +1,9 @@
 #include "order.h"
 #include <iostream>
-#include <vector>
-
+#include <list>
 class Orderbook {
-  std::vector<order> asks;
-  std::vector<order> bids;
+  std::list<order> asks;
+  std::list<order> bids;
 
 public:
   Orderbook(order &neworder) {}
@@ -17,9 +16,11 @@ public:
   }
 
   void printbook() {
-    for (int i = 0; i < asks.size() or i < bids.size(); i++) {
-
-      std::cout << "Asks|bids" << asks[i].price << bids[i].price;
+    for (const auto &ask : asks) {
+      std::cout << "Asks " << ask.price;
+    }
+    for (const auto &bid : bids) {
+      std::cout << "Bids " << bid.price;
     }
   }
 };
