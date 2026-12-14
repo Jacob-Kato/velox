@@ -1,27 +1,28 @@
-#include <iostream>
+# include <iostream>
 
-// I am unsure why enum class over just enum my thought is readablity
-enum class Side { Bid, Ask };
-
-struct Order {
-  int id;
-  double price;
-  Side side;
-  int quantity;
+enum class Side {
+	Bid,
+	Ask
 };
 
-int main() {
-  Order order1{1, 105.25, Side::Bid, 20};
-  Order order2{2, 106.50, Side::Ask, 15};
-  Order order3{3, 105.25, Side::Bid, 20};
-  std::cout << "Order ID: " << order1.id << "\n"
-            << "Remaining quantity: " << order1.quantity << "\n"
-            << "Limit price: " << order1.price << "\n";
-  std::cout << "Order ID: " << order2.id << "\n"
-            << "Remaining quantity: " << order2.quantity << "\n"
-            << "Limit price: " << order2.price << "\n";
-  std::cout << "Order ID: " << order3.id << "\n"
-            << "Remaining quantity: " << order3.quantity << "\n"
-            << "Limit price: " << order3.price << "\n";
-  return 0;
+struct Order{
+	int id;
+	int price;
+	int quantity;
+	Side side;
+};
+
+bool isValidOrder(const Order& order){
+	if(order.id > 0 && order.price > 0 &&
+	  order.quantity > 0 && (order.side == Side::Bid ||
+	  order.side == Side::Ask )){return true;}
+	else
+		return false;
+}
+
+int main(){
+
+	Order o1{-1,-2,-3,1};
+	std::cout<<isValidOrder(o1);
+	return 0;
 }
