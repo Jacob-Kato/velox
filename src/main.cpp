@@ -42,13 +42,22 @@ bool validOrder(const Order &order){
 	else{return false;}
 }
 
-bool testOrdervalidtion(){
-	
-
+bool executeOrder(Order &order, int &executionquantity){
+	if(validOrder(order) && executionquantity > 0 )
+		if(executionquantity < order.quantity)
+			executionquantity -= order.quantity;
+			order.quantity = 0;
+			return true;
+		else
+			order.quantity -= executionquantity;
+			return true;
+	else return false;
 }
 
 int main(){
-	Order o1(1,10245,2,Side::Bid);
+	Order o1(1,10245,50,Side::Bid);
+	showOrder(o1);
+	executeOrder(o1,60);
 	showOrder(o1);
 
 }
