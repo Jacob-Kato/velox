@@ -48,9 +48,9 @@ int main(){
   
   std::cout<<"New Bid"<<"\n";
   std::cout<<"New Best Bid: "<<it4->first<<" : "<<it4->second<<"\n";
-  int spread = it3->first - it4->first;
-  assert(spread == 400);
-  std::cout<<"Spread: "<<spread<<"\n";
+  int spread2 = it3->first - it4->first;
+  assert(spread2 == 400);
+  std::cout<<"Spread: "<<spread2<<"\n";
   while(it4 != Bid.end()){
     std::cout<<it4->first<<" : "<<it4->second<<"\n";
     it4++;
