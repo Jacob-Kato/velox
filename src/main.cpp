@@ -35,7 +35,7 @@ void showLevels(std::map<int, std::deque<Order>,std::greater<int>> &levels){
   auto pricelevel = levels.begin();
   while(pricelevel != levels.end()){
     std::cout<<"Price Level: "<< pricelevel->first<<"\n";
-    for (auto orders: pricelevel->second){
+    for (const auto &orders: pricelevel->second){
       std::cout<<" ID: "<< orders.id<<"\n"
                <<" Price: "<< orders.price<<"\n"
                <<" Quantity: "<< orders.quantity<<"\n";
@@ -49,15 +49,8 @@ void showLevels(std::map<int, std::deque<Order>,std::greater<int>> &levels){
   }
 }
 
-void autoInsert(const Order & order,std::map<int, std::deque<Order>, std::greater<int>> &levels){
-  if(levels.empty()){
-    levels[order.price].push_back(order);}
-  else{
-    auto it = levels.find(order.price);
-    if (it != levels.end()){
-      it->second.push_back(order);}
-    else{levels[order.price].push_back(order);}
-  }
+void autoInsert(const Order& order, std::map<int, std::deque<Order>, std::greater<int>>& levels) {
+    levels[order.price].push_back(order);
 }
 
 int main(){
@@ -82,12 +75,13 @@ int main(){
   // 	Retrieve the best bid price
   auto it = levels.begin();
   int bestbidprice = it->first;
+  assert(it->second.size() == 2);
   std::cout<<"Best Bid Price: "<< bestbidprice<<"\n";
   assert(bestbidprice == 10200);
   //	Retrieve the highest-priority individual order.
   std::cout<<"\n";
   std::cout<<"Best Order"<<"\n";
-  Order bestOrder = it->second.front();
+  Order &bestOrder = it->second.front();
   std::cout<<"ID: "<< bestOrder.id<<"\n"
            <<"Price: "<< bestOrder.price<<"\n"
            <<"Quantity: "<< bestOrder.quantity<<"\n"
@@ -102,14 +96,39 @@ int main(){
   assert(bestOrder.quantity == 10); // 	Verify that the actual stored order changed.
   
   //	Completely execute and remove that order.
+  
   bool isValid1 = executeOrder(bestOrder, 10);
-  assert(isValid);
+  assert(isValid1);
   assert(bestOrder.quantity == 0);
   it->second.pop_front();
+  assert(it->second.size() == 1);
   showLevels(levels);
 //Verify the next order at the same price receives priority.
-  auto nextbestOrder = it->second;
-  std::cont<<"Id:"<< nextbestOrder.id;
+  Order &nextbestOrder = it->second.front();
+  assert(nextbestOrder.id == 1007);
+  assert(nextbestOrder.price == 10200);
+  assert(nextbestOrder.quantity == 10);
+// Completely execute and remove that order.
+  bool isValid2 = executeOrder(nextbestOrder, 10);
+  assert(isValid2);
+  assert(nextbestOrder.quantity == 0);
+  it->second.pop_front();
+  assert(it->second.size() == 0);
+  showLevels(levels);
+//Remove the now-empty price level from the map.
+ levels.erase(it);
+// 	Retrieve the new best bid and its oldest order.
+auto it1 = levels.begin();
+int newbestprice = it1->first;
+assert(newbestprice == 10100);
+Order& newBestOrder2 = it1->second.front();
+assert(newBestOrder2.id == 1001);
+assert(newBestOrder2.quantity == 20);
+//Verify the final book state.
+assert(levels.size() == 3);
+showLevels(levels);
+
+
   
   
   return 0;}
