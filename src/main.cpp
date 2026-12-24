@@ -42,6 +42,7 @@ void showLevels(std::map<int, std::deque<Order>,std::greater<int>> &levels){
       if(orders.side == Side::Bid){
         std::cout<<" Side: Bid"<<"\n";}
         else{std::cout<<" Side: Ask"<<"\n";}
+      std::cout<<"\n";
       }
       pricelevel++;
     }
@@ -77,4 +78,38 @@ int main(){
   autoInsert(o6,levels);
   autoInsert(o7,levels);
   showLevels(levels);
+  std::cout<<"\n";
+  // 	Retrieve the best bid price
+  auto it = levels.begin();
+  int bestbidprice = it->first;
+  std::cout<<"Best Bid Price: "<< bestbidprice<<"\n";
+  assert(bestbidprice == 10200);
+  //	Retrieve the highest-priority individual order.
+  std::cout<<"\n";
+  std::cout<<"Best Order"<<"\n";
+  Order bestOrder = it->second.front();
+  std::cout<<"ID: "<< bestOrder.id<<"\n"
+           <<"Price: "<< bestOrder.price<<"\n"
+           <<"Quantity: "<< bestOrder.quantity<<"\n"
+           <<"Side: Bid"<<"\n";
+  assert(bestOrder.id == 1004);
+  assert(bestOrder.price == 10200);
+  assert(bestOrder.quantity == 15);
+  std::cout<<"\n";
+  //	Execute 5 shares against that order using a reference.
+  bool isValid = executeOrder(bestOrder, 5);
+  assert(isValid);
+  assert(bestOrder.quantity == 10); // 	Verify that the actual stored order changed.
+  
+  //	Completely execute and remove that order.
+  bool isValid1 = executeOrder(bestOrder, 10);
+  assert(isValid);
+  assert(bestOrder.quantity == 0);
+  it->second.pop_front();
+  showLevels(levels);
+//Verify the next order at the same price receives priority.
+  auto nextbestOrder = it->second;
+  std::cont<<"Id:"<< nextbestOrder.id;
+  
+  
   return 0;}
