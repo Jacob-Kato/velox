@@ -1,14 +1,15 @@
+#include <cassert>
+#include <cstdint>
+#include <functional>
 #include <iostream>
 #include <map>
+#include <optional>
+#include <sstream>
 #include <deque>
-#include <cassert>
-#include <functional>
 
+enum class Side { Bid, Ask };
 
-
-enum class Side {Bid,Ask};
-
-struct Order{
+struct Order {
   int id;
   int price;
   int quantity;
@@ -19,273 +20,253 @@ using PriceLevel = std::deque<Order>;
 using BidBook = std::map<int, PriceLevel, std::greater<int>>;
 using AskBook = std::map<int, PriceLevel, std::less<int>>;
 
-
 class OrderBook {
 private:
   BidBook bids;
   AskBook ask;
+
 public:
-  OrderBook(){}
-  bool isValid(const Order &order){
-    if (order.id > 0 && order.price
-        > 0 && order.quantity > 0 &&
-        (order.side == Side::Bid || 
-        order.side == Side::Ask) ){
-        return true;}else{return false;}
-  }
-  
-  
+  OrderBook() = default;
 
-  bool executeOrder(Order &order, int amount){
-    if (isValid(order) && amount > 0 &&
-       amount < order.quantity){
-        order.quantity -= amount;
-        return true;}else{return false;}
+  // Marked const: does not modify OrderBook state
+  bool isValid(const Order &order) const {
+    return order.id > 0 &&
+           order.price > 0 &&
+           order.quantity > 0 &&
+           (order.side == Side::Bid || order.side == Side::Ask);
   }
-  
-  // Insert resting order
-  bool insertOrder(const Order &order){
-    if(isValid(order)){
-      if(order.side == Side::Bid){
-          bids[order.price].push_back(order);
-          return true;
-      }else{
-          ask[order.price].push_back(order);
-          return true;
-          }
+
+  bool executeOrder(Order &order, int amount) const {
+    if (isValid(order) && amount > 0 && amount <= order.quantity) {
+      order.quantity -= amount;
+      return true;
     }
-     return false;
-  }
-  // I prefer returning a sentinel value like -1 or 0 when empty,
-  // Retrieve best bid
-  int getBestbid(){
-    if(bids.empty())
-      return -1;
-    auto it = bids.begin();
-    int bestbid = it->first;
-    return bestbid;
-  }
-  
-   // Retrieve best Ask
-  int getBestask(){
-    if(ask.empty())
-      return -1;
-    auto it = ask.begin();
-    int bestask = it->first;
-    return bestask;
-  }
-  
-  // Retrieve spread
-  int getSpread(){
-    int bestbidprice = getBestbid();
-    int bestaskprice = getBestask();
-    if(bestbidprice == -1 || bestaskprice == -1)
-      return -1;
-    int spread = bestbidprice - bestaskprice;
-    return spread;
-  }
-  
-  
-  // Retrieve level quantity
-  int getQuantity(int level, Side side){
-    if(ask.empty() && bids.empty())
-      return -1;
-    int totalquantity{0};
-    if(side == Side::Bid){
-      auto it = bids.find(level);
-      if(it == bids.end()) return -1;
-      for(const Order &order: it->second){
-        totalquantity += order.quantity;
-        }
-      return totalquantity;
-    }else if(side == Side::Ask){
-    auto it = ask.find(level);
-    if(it == ask.end()) return -1;
-    for(const Order &order: it->second){
-      totalquantity += order.quantity;
-      }
-      return totalquantity;
-   }else{return -1;}
-  }
-  
-  
-  // Display book
-  void ShowBook(){
-    if(!bids.empty() && !ask.empty()){
-        auto itbid = bids.begin();
-        auto itask = ask.begin();
-        std::cout<<"-----Bid Side-----"<<"\n";
-        while(itbid != bids.end()){
-          std::cout<<"Level: "<<itbid->first<<"\n";
-          for(const Order &order: itbid->second){
-            std::cout<<"  ID: "<<order.id<<"\n"
-                     <<"  Price: "<<order.price<<"\n"
-                     <<"  Quantity: "<<order.quantity<<"\n";
-            if(order.side == Side::Bid){
-              std::cout<<"  Side: Bid"<<"\n";
-              std::cout<<"\n";
-            }else{std::cout<<"  Side: Ask"<<"\n";
-            std::cout<<"\n";
-            }
-            
-          }
-          itbid++;
-          }
-          std::cout<<"-----Ask Side----"<<"\n";
-          while(itask != ask.end()){
-          std::cout<<"\n";
-          std::cout<<"Level: "<<itask->first<<"\n";
-          for(const Order &order: itask->second){
-            std::cout<<"  ID: "<<order.id<<"\n"
-                     <<"  Price: "<<order.price<<"\n"
-                     <<"  Quantity: "<<order.quantity<<"\n";
-            if(order.side == Side::Bid){
-              std::cout<<"  Side: Bid"<<"\n";
-              std::cout<<"\n";
-            }else{std::cout<<"  Side: Ask"<<"\n";
-            std::cout<<"\n";
-            }
-            
-          }
-          itask++;
-        }
-      }
+    return false;
   }
 
-  
+  // Insert resting order
+  bool insertOrder(const Order &order) {
+    if (!isValid(order)) {
+      return false;
+    }
+    if (order.side == Side::Bid) {
+      bids[order.price].push_back(order);
+    } else {
+      ask[order.price].push_back(order);
+    }
+    return true;
+  }
+
+  // Marked const
+  int getBestbid() const {
+    if (bids.empty()) {
+      return -1;
+    }
+    return bids.begin()->first;
+  }
+
+  // Marked const
+  int getBestask() const {
+    if (ask.empty()) {
+      return -1;
+    }
+    return ask.begin()->first;
+  }
+
+  // Unambiguous spread retrieval using std::optional<int> and marked const
+  // Distinguishes an empty side (std::nullopt) from a negative/crossed spread (-1)
+  std::optional<int> getSpread() const {
+    if (bids.empty() || ask.empty()) {
+      return std::nullopt;
+    }
+    return ask.begin()->first - bids.begin()->first;
+  }
+
+  // Uses int64_t to prevent overflow on large aggregate quantities, and marked const
+  std::int64_t getQuantity(int level, Side side) const {
+    if (side == Side::Bid) {
+      auto it = bids.find(level);
+      if (it == bids.end()) {
+        return -1;
+      }
+      std::int64_t totalQuantity = 0;
+      for (const Order &order : it->second) {
+        totalQuantity += order.quantity;
+      }
+      return totalQuantity;
+    } else if (side == Side::Ask) {
+      auto it = ask.find(level);
+      if (it == ask.end()) {
+        return -1;
+      }
+      std::int64_t totalQuantity = 0;
+      for (const Order &order : it->second) {
+        totalQuantity += order.quantity;
+      }
+      return totalQuantity;
+    }
+    return -1;
+  }
+
+  // Fixed brace placement so ask-only books display properly, and marked const
+  void ShowBook() const {
+    if (!bids.empty()) {
+      std::cout << "-----Bid Side-----\n";
+      for (const auto &[price, orders] : bids) {
+        std::cout << "Level: " << price << "\n";
+        for (const Order &order : orders) {
+          std::cout << "  ID: " << order.id << "\n"
+                    << "  Price: " << order.price << "\n"
+                    << "  Quantity: " << order.quantity << "\n"
+                    << "  Side: " << (order.side == Side::Bid ? "Bid" : "Ask") << "\n\n";
+        }
+      }
+    } // <-- Closed bids block here before checking asks!
+
+    if (!ask.empty()) {
+      std::cout << "-----Ask Side-----\n";
+      for (const auto &[price, orders] : ask) {
+        std::cout << "Level: " << price << "\n";
+        for (const Order &order : orders) {
+          std::cout << "  ID: " << order.id << "\n"
+                    << "  Price: " << order.price << "\n"
+                    << "  Quantity: " << order.quantity << "\n"
+                    << "  Side: " << (order.side == Side::Bid ? "Bid" : "Ask") << "\n\n";
+        }
+      }
+    }
+  }
 };
 
-
-void runTests() {
-  // 1. Completely empty book -> Best-price and spread retrieval safely report failure
-  {
-    OrderBook book;
-    assert(book.getBestbid() == -1);
-    assert(book.getBestask() == -1);
-    assert(book.getSpread() == -1);
-    assert(book.getQuantity(10100, Side::Bid) == -1);
-    assert(book.getQuantity(10100, Side::Ask) == -1);
-  }
-
-  // 2. Book containing only bids -> Bid retrieval succeeds; ask and spread retrieval fail
-  {
-    OrderBook book;
-    assert(book.insertOrder({1001, 10100, 20, Side::Bid}) == true);
-    assert(book.insertOrder({1002, 10200, 10, Side::Bid}) == true);
-
-    assert(book.getBestbid() == 10200);
-    assert(book.getBestask() == -1);
-    assert(book.getSpread() == -1);
-  }
-  
-  // Nonexistent price & invalid side lookup -> Returns -1 without creating levels
-{
-  OrderBook book;
-  book.insertOrder({1001, 10100, 20, Side::Bid});
-  book.insertOrder({1004, 10300, 40, Side::Ask});
-
-  assert(book.getQuantity(99999, Side::Bid) == -1);
-  assert(book.getQuantity(88888, Side::Ask) == -1);
-  assert(book.getQuantity(10100, static_cast<Side>(99)) == -1);
-
-  // Confirm best prices remain unchanged
-  assert(book.getBestbid() == 10100);
-  assert(book.getBestask() == 10300);
+// Helper to verify ShowBook() output and const-correctness
+std::string captureBookOutput(const OrderBook &book) {
+  std::ostringstream oss;
+  std::streambuf *oldCout = std::cout.rdbuf(oss.rdbuf());
+  book.ShowBook();
+  std::cout.rdbuf(oldCout);
+  return oss.str();
 }
 
-  // 3. Book containing both sides -> Retrieval succeeds
+void runTests() {
+  // 1. Completely empty book
+  {
+    const OrderBook book;
+    assert(book.getBestbid() == -1);
+    assert(book.getBestask() == -1);
+    assert(!book.getSpread().has_value());
+    assert(book.getQuantity(10100, Side::Bid) == -1);
+    assert(book.getQuantity(10100, Side::Ask) == -1);
+    assert(captureBookOutput(book).empty());
+  }
+
+  // 2a. Bid-only book
+  {
+    OrderBook book;
+    assert(book.insertOrder({1001, 10100, 20, Side::Bid}));
+    assert(book.insertOrder({1002, 10200, 10, Side::Bid}));
+
+    const OrderBook &constBook = book;
+    assert(constBook.getBestbid() == 10200);
+    assert(constBook.getBestask() == -1);
+    assert(!constBook.getSpread().has_value());
+
+    std::string out = captureBookOutput(constBook);
+    assert(out.find("-----Bid Side-----") != std::string::npos);
+    assert(out.find("-----Ask Side-----") == std::string::npos);
+  }
+
+  // 2b. Ask-only book (Tests display & spread when bids are empty)
+  {
+    OrderBook book;
+    assert(book.insertOrder({2001, 10400, 30, Side::Ask}));
+    assert(book.insertOrder({2002, 10300, 40, Side::Ask}));
+
+    const OrderBook &constBook = book;
+    assert(constBook.getBestbid() == -1);
+    assert(constBook.getBestask() == 10300);
+    assert(!constBook.getSpread().has_value());
+
+    std::string out = captureBookOutput(constBook);
+    assert(out.find("-----Bid Side-----") == std::string::npos);
+    assert(out.find("-----Ask Side-----") != std::string::npos);
+    assert(out.find("ID: 2002") != std::string::npos);
+  }
+
+  // 3. Two-sided book & unambiguous spread (including negative/crossed spread)
   {
     OrderBook book;
     book.insertOrder({1001, 10100, 20, Side::Bid});
     book.insertOrder({1002, 10400, 30, Side::Ask});
     book.insertOrder({1003, 9900, 50, Side::Bid});
     book.insertOrder({1004, 10300, 40, Side::Ask});
-    book.insertOrder({1005, 10100, 15, Side::Bid});
-    book.insertOrder({1006, 10300, 25, Side::Ask});
     book.insertOrder({1007, 10200, 10, Side::Bid});
-    book.insertOrder({1008, 10500, 35, Side::Ask});
 
-    assert(book.getBestbid() == 10200);
-    assert(book.getBestask() == 10300);
-    // Note: Your current formula calculates bestbid - bestask (10200 - 10300 = -100)
-    assert(book.getSpread() == -100);
+    const OrderBook &constBook = book;
+    assert(constBook.getBestbid() == 10200);
+    assert(constBook.getBestask() == 10300);
+    assert(constBook.getSpread().has_value());
+    assert(constBook.getSpread().value() == 100);
+
+    // Crossed spread of -1 is clearly distinct from an empty book
+    book.insertOrder({1009, 10301, 10, Side::Bid});
+    assert(constBook.getSpread().has_value());
+    assert(constBook.getSpread().value() == -1);
   }
 
-  // 4. Multiple orders at the same price -> FIFO priority is preserved
-  // Note: Because bids/ask are private and no getter returns the deque/front order,
-  // we verify FIFO indirectly via aggregate quantity and order acceptance, or
-  // by adding a helper if you expose front order inspection.
-  {
-    OrderBook book;
-    Order first{1001, 10100, 20, Side::Bid};
-    Order second{1005, 10100, 15, Side::Bid};
-
-    assert(book.insertOrder(first) == true);
-    assert(book.insertOrder(second) == true);
-    assert(book.getQuantity(10100, Side::Bid) == 35);
-  }
-
-  // 5. Invalid ID -> Insertion rejected
-  {
-    OrderBook book;
-    assert(book.insertOrder({0, 10100, 20, Side::Bid}) == false);
-    assert(book.insertOrder({-5, 10100, 20, Side::Ask}) == false);
-    assert(book.getBestbid() == -1);
-    assert(book.getBestask() == -1);
-  }
-
-  // 6. Invalid price -> Insertion rejected
-  {
-    OrderBook book;
-    assert(book.insertOrder({1001, 0, 20, Side::Bid}) == false);
-    assert(book.insertOrder({1002, -100, 20, Side::Ask}) == false);
-    assert(book.getBestbid() == -1);
-    assert(book.getBestask() == -1);
-  }
-
-  // 7. Invalid quantity -> Insertion rejected
-  {
-    OrderBook book;
-    assert(book.insertOrder({1001, 10100, 0, Side::Bid}) == false);
-    assert(book.insertOrder({1002, 10100, -10, Side::Ask}) == false);
-    assert(book.getBestbid() == -1);
-    assert(book.getBestask() == -1);
-  }
-
-  // 8. Invalid side enumeration -> Insertion rejected
-  {
-    OrderBook book;
-    Side invalidSide = static_cast<Side>(99);
-    assert(book.insertOrder({1001, 10100, 20, invalidSide}) == false);
-    assert(book.getBestbid() == -1);
-    assert(book.getBestask() == -1);
-  }
-
-  // 9. Existing price quantity lookup -> Correct aggregate quantity returned
+  // 4. Multiple orders at same price -> FIFO priority verified via display order
   {
     OrderBook book;
     book.insertOrder({1001, 10100, 20, Side::Bid});
     book.insertOrder({1005, 10100, 15, Side::Bid});
-    book.insertOrder({1004, 10300, 40, Side::Ask});
-    book.insertOrder({1006, 10300, 25, Side::Ask});
 
-    assert(book.getQuantity(10100, Side::Bid) == 35);
-    assert(book.getQuantity(10300, Side::Ask) == 65);
+    const OrderBook &constBook = book;
+    assert(constBook.getQuantity(10100, Side::Bid) == 35);
+
+    std::string out = captureBookOutput(constBook);
+    assert(out.find("ID: 1001") < out.find("ID: 1005"));
   }
 
-  // 10. Nonexistent price lookup -> No new price level is created
+  // 5. Invalid order fields & invalid Side enum rejected
+  {
+    OrderBook book;
+    assert(!book.insertOrder({0, 10100, 20, Side::Bid}));
+    assert(!book.insertOrder({-5, 10100, 20, Side::Ask}));
+    assert(!book.insertOrder({1001, 0, 20, Side::Bid}));
+    assert(!book.insertOrder({1002, -100, 20, Side::Ask}));
+    assert(!book.insertOrder({1001, 10100, 0, Side::Bid}));
+    assert(!book.insertOrder({1002, 10100, -10, Side::Ask}));
+    assert(!book.insertOrder({1001, 10100, 20, static_cast<Side>(99)}));
+
+    const OrderBook &constBook = book;
+    assert(constBook.getBestbid() == -1);
+    assert(constBook.getBestask() == -1);
+  }
+
+  // 6. Large aggregate quantities exceeding 32-bit INT_MAX
+  {
+    OrderBook book;
+    book.insertOrder({1, 10100, 1500000000, Side::Bid});
+    book.insertOrder({2, 10100, 1500000000, Side::Bid});
+    book.insertOrder({3, 10200, 2000000000, Side::Ask});
+    book.insertOrder({4, 10200, 2000000000, Side::Ask});
+
+    const OrderBook &constBook = book;
+    assert(constBook.getQuantity(10100, Side::Bid) == 3000000000LL);
+    assert(constBook.getQuantity(10200, Side::Ask) == 4000000000LL);
+  }
+
+  // 7. Nonexistent price & invalid side lookup -> No levels created
   {
     OrderBook book;
     book.insertOrder({1001, 10100, 20, Side::Bid});
     book.insertOrder({1004, 10300, 40, Side::Ask});
 
-
-    assert(book.getQuantity(99999, Side::Bid) == -1);
-    assert(book.getQuantity(88888, Side::Ask) == -1);
-
-    // Ensure best prices were not altered by creating new levels
-    assert(book.getBestbid() == 10100);
-    assert(book.getBestask() == 10300);
+    const OrderBook &constBook = book;
+    assert(constBook.getQuantity(99999, Side::Bid) == -1);
+    assert(constBook.getQuantity(88888, Side::Ask) == -1);
+    assert(constBook.getQuantity(10100, static_cast<Side>(99)) == -1);
+    assert(constBook.getBestbid() == 10100);
+    assert(constBook.getBestask() == 10300);
   }
 
   std::cout << "All assertions passed!\n";
