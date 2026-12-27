@@ -2,7 +2,7 @@
 #include <iostream>
 #include <map>
 #include <deque>
-
+#include <optional>
 
 enum class Side {bid,ask};
 
@@ -41,49 +41,72 @@ class OrderBook{
 public:
   OrderBook () = default;
   
-  bool isVaildBook() const{
-    if(!bids.empty()){
-      auto itbids = bids.begin();
-      for(const auto &[PriceLevel, orders]){
-        if(orders.empty()){
-          return false;
+  bool isValidBook() const {
+    for (const auto& [priceLevel, orders] : bids) {
+        if (orders.empty()) {
+            return false;
         }
-        for(const auto &order:orders){
-          if(!isValid(order)){
+        for (const auto& order : orders) {
+            if (!isValid(order) || order.price != priceLevel || order.side != Side::Bid) {
+                return false;
+            }
+        }
+    }
+
+    for (const auto& [priceLevel, orders] : asks) {
+        if (orders.empty()) {
             return false;
-          }
-          if(order.price != PriceLevel){
-            return false;
-          }
-          if(order.side != Side::bid){
-            return false;
+        }
+        for (const auto& order : orders) {
+            if (!isValid(order) || order.price != priceLevel || order.side != Side::Ask) {
+                return false;
           }
         }
       }
-    }
-    
-    if(!asks.empty()){
-      auto itasks = asks.begin();
-      for(const auto &[PriceLevel, orders]){
-        if(orders.empty()){
-          return false;
-        }
-        for(const auto & order: orders){
-          if(!isValid(order)){
-            return false;
-          }
-          if(order.price != PriceLevel){
-            return false;
-          }
-          if(order.side != Side::ask){
-            return false;
-          }
-        }
-      }
-    }
     return true;
   }
+
+  std::optional<int> getBestBid() const {
+    if (!isValidBook() || bids.empty()) {
+        return std::nullopt;
+    }
+    return bids.begin()->first;
+  }
+  std::optional<int> getBestAsk() const {
+    if (!isValidBook() || asks.empty()) {
+        return std::nullopt;
+    }
+    return bids.begin()->first;
+  }
   
+  std::optional<int> getSpread() const{
+    int bestBid = getBestBid();
+    if(bestBid == std::nullopt){
+      return std::nullopt;
+    }
+    int bestAsk = getBestAsk();
+    if(bestAsk == std::nullopt){
+      return std::nullopt;
+    }
+    return bestAsk - bestBid;
+  }
+  
+  std::optional<std::uint64_t> getQuantity(int level, Side side) const{
+    if(side !=  Side::bid && side != Side::ask){
+      return std::nullopt;
+    }
+    
+    const auto & book = (side == Side::bid) ? bids : asks;
+    const auto it = book.find(level);
+    if(it == book.end() || it->second.empty()){
+      return std::nullopt;
+    }
+    std::uint64_t quantity = 0;
+    for(const auto &order:it->second){
+      quantity += static_cast<std::uint64_t>(order.quantity);
+    }
+    return quantity;
+  }
   
   
 };
