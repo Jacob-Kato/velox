@@ -9,6 +9,13 @@ struct Order {
   int quantity;
   Side side;
 };
+struct Traded{
+  int bidid;
+  int askid;
+  int executionprice;
+  int executionquantity;
+  Side aggressorside;
+}
 
 bool isValid(const Order &order){
   if(order.id > 0 && order.price > 0
