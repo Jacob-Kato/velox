@@ -60,6 +60,19 @@ std::optional<Traded> potentialTrade(const Order &incoming, const Order &resting
   return record;
 }
 
+std::optional<Traded> executeTrade(Order &incoming, Order &resting) {
+  auto tradeOpt = potentialTrade(incoming, resting);
+  if (!tradeOpt) {
+    return std::nullopt;
+  }
+
+  Traded executeRecord = *tradeOpt;
+  incoming.quantity -= executeRecord.executionquantity;
+  resting.quantity -= executeRecord.executionquantity;
+
+  return executeRecord;
+}
+
 
 void test() {
   // Helper lambda to verify both orders remain completely unchanged
@@ -70,6 +83,13 @@ void test() {
     assert(actual.side == expected.side);
   };
 
+  // Helper lambda to verify non-quantity fields remain unchanged
+  auto verifyNonQuantityUnchanged = [](const Order &actual, const Order &expected) {
+    assert(actual.id == expected.id);
+    assert(actual.price == expected.price);
+    assert(actual.side == expected.side);
+  };
+
   // Test 1: Crossed bid, incoming larger than resting (resting fully filled)
   {
     Order incoming{1, 10300, 70, Side::bid};
@@ -77,7 +97,7 @@ void test() {
     Order incomingCopy = incoming;
     Order restingCopy = resting;
 
-    auto trade = potentialTrade(incoming, resting);
+    auto trade = executeTrade(incoming, resting);
     assert(trade.has_value());
     assert(trade->executionprice == 10200);
     assert(trade->executionquantity == 40);
@@ -85,8 +105,12 @@ void test() {
     assert(trade->askid == 2);
     assert(trade->aggressorside == Side::bid);
 
-    verifyUnchanged(incoming, incomingCopy);
-    verifyUnchanged(resting, restingCopy);
+    assert(incoming.quantity == 30);
+    assert(resting.quantity == 0);
+    assert(incoming.quantity + resting.quantity + (2 * trade->executionquantity) ==
+           incomingCopy.quantity + restingCopy.quantity);
+    verifyNonQuantityUnchanged(incoming, incomingCopy);
+    verifyNonQuantityUnchanged(resting, restingCopy);
   }
 
   // Test 2: Crossed bid, incoming smaller than resting (incoming fully filled)
@@ -96,7 +120,7 @@ void test() {
     Order incomingCopy = incoming;
     Order restingCopy = resting;
 
-    auto trade = potentialTrade(incoming, resting);
+    auto trade = executeTrade(incoming, resting);
     assert(trade.has_value());
     assert(trade->executionprice == 10200);
     assert(trade->executionquantity == 20);
@@ -104,8 +128,12 @@ void test() {
     assert(trade->askid == 2);
     assert(trade->aggressorside == Side::bid);
 
-    verifyUnchanged(incoming, incomingCopy);
-    verifyUnchanged(resting, restingCopy);
+    assert(incoming.quantity == 0);
+    assert(resting.quantity == 20);
+    assert(incoming.quantity + resting.quantity + (2 * trade->executionquantity) ==
+           incomingCopy.quantity + restingCopy.quantity);
+    verifyNonQuantityUnchanged(incoming, incomingCopy);
+    verifyNonQuantityUnchanged(resting, restingCopy);
   }
 
   // Test 3: Crossed bid, equal quantities (both fully filled)
@@ -115,7 +143,7 @@ void test() {
     Order incomingCopy = incoming;
     Order restingCopy = resting;
 
-    auto trade = potentialTrade(incoming, resting);
+    auto trade = executeTrade(incoming, resting);
     assert(trade.has_value());
     assert(trade->executionprice == 10200);
     assert(trade->executionquantity == 40);
@@ -123,8 +151,12 @@ void test() {
     assert(trade->askid == 2);
     assert(trade->aggressorside == Side::bid);
 
-    verifyUnchanged(incoming, incomingCopy);
-    verifyUnchanged(resting, restingCopy);
+    assert(incoming.quantity == 0);
+    assert(resting.quantity == 0);
+    assert(incoming.quantity + resting.quantity + (2 * trade->executionquantity) ==
+           incomingCopy.quantity + restingCopy.quantity);
+    verifyNonQuantityUnchanged(incoming, incomingCopy);
+    verifyNonQuantityUnchanged(resting, restingCopy);
   }
 
   // Test 4: Crossed ask, incoming larger than resting (resting fully filled)
@@ -134,7 +166,7 @@ void test() {
     Order incomingCopy = incoming;
     Order restingCopy = resting;
 
-    auto trade = potentialTrade(incoming, resting);
+    auto trade = executeTrade(incoming, resting);
     assert(trade.has_value());
     assert(trade->executionprice == 10200);
     assert(trade->executionquantity == 40);
@@ -142,8 +174,12 @@ void test() {
     assert(trade->askid == 1);
     assert(trade->aggressorside == Side::ask);
 
-    verifyUnchanged(incoming, incomingCopy);
-    verifyUnchanged(resting, restingCopy);
+    assert(incoming.quantity == 30);
+    assert(resting.quantity == 0);
+    assert(incoming.quantity + resting.quantity + (2 * trade->executionquantity) ==
+           incomingCopy.quantity + restingCopy.quantity);
+    verifyNonQuantityUnchanged(incoming, incomingCopy);
+    verifyNonQuantityUnchanged(resting, restingCopy);
   }
 
   // Test 5: Crossed ask, incoming smaller than resting (incoming fully filled)
@@ -153,7 +189,7 @@ void test() {
     Order incomingCopy = incoming;
     Order restingCopy = resting;
 
-    auto trade = potentialTrade(incoming, resting);
+    auto trade = executeTrade(incoming, resting);
     assert(trade.has_value());
     assert(trade->executionprice == 10200);
     assert(trade->executionquantity == 20);
@@ -161,8 +197,12 @@ void test() {
     assert(trade->askid == 1);
     assert(trade->aggressorside == Side::ask);
 
-    verifyUnchanged(incoming, incomingCopy);
-    verifyUnchanged(resting, restingCopy);
+    assert(incoming.quantity == 0);
+    assert(resting.quantity == 20);
+    assert(incoming.quantity + resting.quantity + (2 * trade->executionquantity) ==
+           incomingCopy.quantity + restingCopy.quantity);
+    verifyNonQuantityUnchanged(incoming, incomingCopy);
+    verifyNonQuantityUnchanged(resting, restingCopy);
   }
 
   // Test 6: Crossed ask, equal quantities (both fully filled)
@@ -172,7 +212,7 @@ void test() {
     Order incomingCopy = incoming;
     Order restingCopy = resting;
 
-    auto trade = potentialTrade(incoming, resting);
+    auto trade = executeTrade(incoming, resting);
     assert(trade.has_value());
     assert(trade->executionprice == 10200);
     assert(trade->executionquantity == 40);
@@ -180,8 +220,12 @@ void test() {
     assert(trade->askid == 1);
     assert(trade->aggressorside == Side::ask);
 
-    verifyUnchanged(incoming, incomingCopy);
-    verifyUnchanged(resting, restingCopy);
+    assert(incoming.quantity == 0);
+    assert(resting.quantity == 0);
+    assert(incoming.quantity + resting.quantity + (2 * trade->executionquantity) ==
+           incomingCopy.quantity + restingCopy.quantity);
+    verifyNonQuantityUnchanged(incoming, incomingCopy);
+    verifyNonQuantityUnchanged(resting, restingCopy);
   }
 
   // Test 7: Locked book (incoming bid == resting ask)
@@ -191,7 +235,7 @@ void test() {
     Order incomingCopy = incoming;
     Order restingCopy = resting;
 
-    auto trade = potentialTrade(incoming, resting);
+    auto trade = executeTrade(incoming, resting);
     assert(trade.has_value());
     assert(trade->executionprice == 10200);
     assert(trade->executionquantity == 30);
@@ -199,8 +243,12 @@ void test() {
     assert(trade->askid == 2);
     assert(trade->aggressorside == Side::bid);
 
-    verifyUnchanged(incoming, incomingCopy);
-    verifyUnchanged(resting, restingCopy);
+    assert(incoming.quantity == 0);
+    assert(resting.quantity == 0);
+    assert(incoming.quantity + resting.quantity + (2 * trade->executionquantity) ==
+           incomingCopy.quantity + restingCopy.quantity);
+    verifyNonQuantityUnchanged(incoming, incomingCopy);
+    verifyNonQuantityUnchanged(resting, restingCopy);
   }
 
   // Test 8: Uncrossed book (incoming bid < resting ask) -> No trade
@@ -210,7 +258,7 @@ void test() {
     Order incomingCopy = incoming;
     Order restingCopy = resting;
 
-    auto trade = potentialTrade(incoming, resting);
+    auto trade = executeTrade(incoming, resting);
     assert(!trade.has_value());
 
     verifyUnchanged(incoming, incomingCopy);
@@ -224,7 +272,7 @@ void test() {
     Order incomingCopy = incoming;
     Order restingCopy = resting;
 
-    auto trade = potentialTrade(incoming, resting);
+    auto trade = executeTrade(incoming, resting);
     assert(!trade.has_value());
 
     verifyUnchanged(incoming, incomingCopy);
@@ -238,15 +286,16 @@ void test() {
     Order incomingCopy = incoming;
     Order restingCopy = resting;
 
-    auto trade = potentialTrade(incoming, resting);
+    auto trade = executeTrade(incoming, resting);
     assert(!trade.has_value());
 
     verifyUnchanged(incoming, incomingCopy);
     verifyUnchanged(resting, restingCopy);
   }
 
-  std::cout << "All 10 potentialTrade tests passed!\n";
+  std::cout << "All 10 executeTrade tests passed!\n";
 }
+
 
 
 int main(){
